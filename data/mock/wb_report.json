@@ -1,0 +1,22 @@
+{
+  "source": "wb",
+  "sales": [
+    {
+      "external_id": "wb-sale-a-1",
+      "external_sku": "WB-A-001",
+      "date": "2026-12-06",
+      "qty": 1,
+      "unit_price": "1500.00",
+      "status": "sold_final",
+      "marketplace": "wb"
+    }
+  ],
+  "expenses": [
+    {
+      "external_sale_id": "wb-sale-a-1",
+      "commission": "150.00",
+      "logistics": "50.00",
+      "advertising": "100.00"
+    }
+  ]
+}

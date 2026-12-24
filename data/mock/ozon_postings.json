@@ -1,0 +1,46 @@
+{
+  "source": "ozon",
+  "sales": [
+    {
+      "external_id": "ozon-sale-a-1",
+      "external_sku": "OZ-A-001",
+      "date": "2026-12-05",
+      "qty": 2,
+      "unit_price": "1500.00",
+      "status": "sold_final",
+      "marketplace": "ozon"
+    },
+    {
+      "external_id": "ozon-sale-b-1",
+      "external_sku": "OZ-B-001",
+      "date": "2026-12-07",
+      "qty": 2,
+      "unit_price": "1200.00",
+      "status": "sold_final",
+      "marketplace": "ozon"
+    },
+    {
+      "external_id": "ozon-sale-unknown-1",
+      "external_sku": "OZ-UNKNOWN-999",
+      "date": "2026-12-08",
+      "qty": 1,
+      "unit_price": "500.00",
+      "status": "sold_final",
+      "marketplace": "ozon"
+    }
+  ],
+  "expenses": [
+    {
+      "external_sale_id": "ozon-sale-a-1",
+      "commission": "300.00",
+      "logistics": "100.00",
+      "advertising": "150.00"
+    },
+    {
+      "external_sale_id": "ozon-sale-b-1",
+      "commission": "240.00",
+      "logistics": "120.00",
+      "advertising": "80.00"
+    }
+  ]
+}
