@@ -1,4 +1,4 @@
-# Ozon/WB Analytics — сценарии проверки через интерфейс
+сщву# Ozon/WB Analytics — сценарии проверки через интерфейс
 
 Навигация: [README.md](../README.md) · [SPEC.md](../SPEC.md) · [эталон и финансовая модель](product.md) · [автоматические тесты](testing.md).
 

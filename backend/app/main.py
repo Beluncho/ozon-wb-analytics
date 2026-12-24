@@ -1,14 +1,16 @@
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.bootstrap import init_db
+from app.config import PROJECT_ROOT
 from app.db import SessionLocal, get_session
 from app.modules.analytics.router import router as analytics_router
 from app.modules.auth.router import router as auth_router
@@ -104,3 +106,20 @@ app.include_router(purchases_router, prefix="/api")
 app.include_router(sales_router, prefix="/api")
 app.include_router(analytics_router, prefix="/api")
 app.include_router(imports_router, prefix="/api")
+
+FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
+if (FRONTEND_DIST / "assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def frontend(full_path: str):
+    if full_path == "api" or full_path.startswith("api/"):
+        raise HTTPException(status_code=404)
+    index = FRONTEND_DIST / "index.html"
+    if not index.is_file():
+        raise HTTPException(status_code=404)
+    candidate = (FRONTEND_DIST / full_path).resolve()
+    if candidate.is_file() and FRONTEND_DIST.resolve() in candidate.parents:
+        return FileResponse(candidate)
+    return FileResponse(index)
