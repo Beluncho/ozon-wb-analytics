@@ -46,5 +46,6 @@ def test_insufficient_stock_reports_later_sale():
 
 def test_margin_rounding_half_up_and_zero_revenue():
     assert margin(Decimal("1610.00"), Decimal("6900.00")) == 23.3
+    assert margin(Decimal("2325.00"), Decimal("10000.00")) == 23.3
     assert margin(Decimal("0.00"), Decimal("0.00")) == 0.0
     assert margin(Decimal("1.00"), Decimal("1600.00")) == 0.1
