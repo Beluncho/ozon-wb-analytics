@@ -91,9 +91,103 @@ def test_import_error_keeps_watermark_and_records_failed_run(monkeypatch, tmp_pa
     failed = database.scalars(select(SyncRun).where(SyncRun.status == "failed")).all()
     assert len(failed) == 1
     assert failed[0].error_message == "Тестовый конфликт"
+    assert failed[0].rows_discrepancies == 0
     discrepancies = database.scalars(select(Discrepancy)).all()
-    assert any(item.field == "import_conflict" for item in discrepancies)
+    conflict = next(item for item in discrepancies if item.field == "import_conflict")
+    assert conflict.severity == "error"
     database.close()
+
+
+def test_import_expense_conflict_fails_batch_with_error_discrepancy(monkeypatch):
+    class ConflictingExpenseSource:
+        source = "ozon"
+
+        def fetch_sales(self, since=None):
+            return []
+
+        def fetch_expenses(self, since=None):
+            return [
+                MarketplaceExpenseDTO(
+                    external_sale_id="ozon-sale-a-1",
+                    commission=Decimal("300.00"),
+                    logistics=Decimal("100.00"),
+                    advertising=Decimal("150.00"),
+                    raw_payload={"commission": "300.00"},
+                ),
+                MarketplaceExpenseDTO(
+                    external_sale_id="ozon-sale-a-1",
+                    commission=Decimal("400.00"),
+                    logistics=Decimal("100.00"),
+                    advertising=Decimal("150.00"),
+                    raw_payload={"commission": "400.00"},
+                ),
+            ]
+
+    monkeypatch.setattr(import_service, "get_source", lambda name: ConflictingExpenseSource())
+    before = _counts()
+    session = SessionLocal()
+    try:
+        try:
+            import_service.run_import(session, "ozon")
+        except AppError as error:
+            assert error.code == "import_conflict"
+            assert error.details["external_id"] == "ozon-sale-a-1"
+        else:
+            raise AssertionError("Импорт должен завершиться конфликтом расходов")
+    finally:
+        session.close()
+
+    after = _counts()
+    assert after["sales"] == before["sales"]
+    assert after["expenses"] == before["expenses"]
+    assert after["watermarks"] == before["watermarks"]
+
+    database = SessionLocal()
+    failed = database.scalars(select(SyncRun).where(SyncRun.status == "failed")).all()
+    assert len(failed) == 1
+    assert failed[0].rows_discrepancies == 0
+    conflict = database.scalar(select(Discrepancy).where(Discrepancy.field == "import_conflict"))
+    assert conflict is not None
+    assert conflict.external_id == "ozon-sale-a-1"
+    assert conflict.severity == "error"
+    database.close()
+
+
+def test_import_unmatched_expense_is_warning_and_does_not_fail(monkeypatch):
+    class UnmatchedExpenseSource:
+        source = "ozon"
+
+        def fetch_sales(self, since=None):
+            return []
+
+        def fetch_expenses(self, since=None):
+            return [
+                MarketplaceExpenseDTO(
+                    external_sale_id="missing-sale",
+                    commission=Decimal("10.00"),
+                    logistics=Decimal("0.00"),
+                    advertising=Decimal("0.00"),
+                    raw_payload={"external_sale_id": "missing-sale"},
+                )
+            ]
+
+    monkeypatch.setattr(import_service, "get_source", lambda name: UnmatchedExpenseSource())
+    before = _counts()
+    session = SessionLocal()
+    try:
+        result = import_service.run_import(session, "ozon")
+        assert result[0]["status"] == "success"
+        assert result[0]["rows_discrepancies"] == 1
+        discrepancy = session.scalar(
+            select(Discrepancy).where(Discrepancy.field == "expense_mapping")
+        )
+        assert discrepancy is not None
+        assert discrepancy.severity == "warning"
+        assert discrepancy.external_id == "missing-sale"
+    finally:
+        session.close()
+
+    assert _counts()["watermarks"] == before["watermarks"] + 2
 
 
 def test_import_updates_backdated_sale_without_duplicate(monkeypatch):

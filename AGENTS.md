@@ -149,10 +149,10 @@ Backend: FastAPI + SQLAlchemy 2.x (sync). Frontend: React + TypeScript (Vite). �
 
 ### Шаг 5. Аналитика и SQL-отчёт
 
-- Создать `backend/sql/report.sql` с параметрами `:from_date`, `:to_date` и `backend/sql/inventory.sql` для остатков на дату.
+- Создать `backend/sql/report.sql` с параметрами `:from_date`, `:to_date` (строки P&L с `margin_pct`), `backend/sql/report_totals.sql` (итоговый P&L) и `backend/sql/inventory.sql` для остатков на дату.
 - Реализовать `analytics.public_api`: сводка, детализация товара, остатки.
 - API вызывает SQL через `text()`, не через ORM.
-- **Готово, когда:** `/api/summary` и `/api/products/{id}/details` возвращают эталонные цифры и детализацию FIFO.
+- **Готово, когда:** `/api/summary` берёт итоги из `report_totals.sql`, `/api/products/{id}/details` возвращает эталонные цифры и детализацию FIFO.
 
 ### Шаг 6. Импорт и качество данных
 

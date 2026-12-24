@@ -1,15 +1,12 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import select
-
 from app.bootstrap import init_db
 from app.db import SessionLocal
 from app.modules.auth import public_api as auth_api
 from app.modules.imports import public_api as imports_api
 from app.modules.products import public_api as products_api
 from app.modules.purchases import public_api as purchases_api
-from app.modules.purchases.models import Purchase
 from app.shared.schemas import PurchaseInput
 
 
@@ -31,15 +28,13 @@ def _ensure_listing(session, product, marketplace: str, external_sku: str):
 
 
 def _ensure_purchase(session, product_id: int, purchase_date, qty: int, price: str):
-    row = session.scalar(
-        select(Purchase).where(
-            Purchase.product_id == product_id,
-            Purchase.date == purchase_date,
-            Purchase.qty == qty,
-            Purchase.unit_price == Decimal(price),
-        )
+    exists = any(
+        item.date == purchase_date
+        and item.qty == qty
+        and item.unit_price == Decimal(price)
+        for item in purchases_api.list_purchases(session, product_id=product_id)
     )
-    if row is None:
+    if not exists:
         purchases_api.create_purchase(
             session,
             PurchaseInput(

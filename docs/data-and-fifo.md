@@ -24,7 +24,7 @@
 - `sync_watermarks`: `id`, `source`, `dataset`, `last_success_at`, `overlap_days` default 3, `updated_at`; unique `(source, dataset)`.
 - `sync_runs`: `id`, `source`, `dataset`, `started_at`, `finished_at` nullable, `status` (`running`/`success`/`failed`), `rows_received`, `rows_upserted`, `rows_unrecognized`, `rows_discrepancies`, `error_message`; index `(source, started_at)`.
 - `unrecognized_skus`: `id`, `source`, `external_sku`, `raw_payload`, `first_seen_at`, `last_seen_at`; unique `(source, external_sku)`.
-- `discrepancies`: `id`, `sale_id` nullable FK, `source`, `external_id` nullable, `field`, `expected_value`, `actual_value`, `severity`, `resolved` default false, `created_at`, `resolved_at` nullable; indexes `(resolved)`, `(sale_id)`.
+- `discrepancies`: `id`, `sale_id` nullable FK, `source`, `external_id` nullable, `field`, `expected_value`, `actual_value`, `severity` (`warning`/`error`), `resolved` default false, `created_at`, `resolved_at` nullable; indexes `(resolved)`, `(sale_id)`.
 - `users`: `id`, `username` unique, `password_hash`, `role` (`viewer`/`operator`/`admin`), `active` default true, `created_at`.
 
 Не создаются: `return_requests`, `disputes`, `order_status_history`, отдельная таблица `financial_operations` (её роль выполняет `expenses`, привязанная к продаже).
@@ -142,5 +142,6 @@ calculate_fifo(purchases, sales) -> FifoResult
 ### 6.4. Статусы и FIFO
 
 - `sold_final` и `sold_returnable` участвуют в FIFO и списывают остаток.
+- Для `sold_returnable` отдельного резерва или таблицы блокировки нет: пока статус не изменён на `returned`, остаток уже уменьшен и созданы FIFO-аллокации.
 - `returned` исключается из FIFO-расчёта и возвращает количество в исходные партии.
 - Частичный возврат и возврат с датой в прошлом периоде в MVP не поддерживаются; [ADR-004](adr/004-returns-anchor.md) фиксирует это ограничение.

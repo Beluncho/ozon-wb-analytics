@@ -54,8 +54,9 @@ Seed-сценарий должен создавать эталонные дан�
 
 - Неизвестный `external_sku` → `unrecognized_skus`; запись не участвует в выручке, FIFO и остатках.
 - Повторное появление того же SKU обновляет `last_seen_at` и `raw_payload`, не создавая дубль.
-- Расход, который не удалось сопоставить с продажей, → `discrepancies` с `field = expense_mapping`.
-- Конфликт двух разных строк с одинаковым `(source, external_id)` в одном батче → `discrepancies`.
+- Расход, который не удалось сопоставить с продажей, → `discrepancies` с `field = expense_mapping`, `severity = warning`; импорт продолжается, `rows_discrepancies` увеличивается.
+- Конфликт двух разных строк продажи с одинаковым `(source, external_id)` или двух строк расходов с одинаковым `external_sale_id` и разными суммами в одном батче — блокирующая ошибка: батч откатывается, `sync_runs.status = failed`, `error_message` заполняется, `sync_watermarks` не двигаются. После отката сохраняется `discrepancies` с `field = import_conflict`, `severity = error`, `external_id` и JSON `expected_value`/`actual_value`; `rows_discrepancies` у упавшего запуска остаётся `0`, так как счётчик батча откатывается.
+- Допустимые значения `discrepancies.severity`: `warning` и `error`.
 - В MVP оператор видит проблемы в SyncStatus; интерфейс привязки SKU и ручного закрытия расхождений — развитие.
 
 ### 7.6. Водяные знаки
@@ -63,7 +64,7 @@ Seed-сценарий должен создавать эталонные дан�
 - `sync_watermarks` хранит `source`, `dataset`, `last_success_at`, `overlap_days`.
 - Инкрементальное окно: `last_success_at - overlap_days`.
 - Для мок-источника допускается полное чтение файла; watermark всё равно обновляется только при успехе.
-- По умолчанию `overlap_days = 3` для продаж и расходов; для будущих возвратов WB — 14 дней.
+- `overlap_days` — окно повторного чтения для поздних изменений количества, цены, статуса и расходов; по умолчанию `overlap_days = 3` для продаж и расходов, для будущих возвратов WB — 14 дней.
 
 ### 7.7. Webhook как эволюция
 

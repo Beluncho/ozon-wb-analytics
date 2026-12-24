@@ -1,7 +1,8 @@
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
+from app.config import SQL_DIR
 from app.db import SessionLocal
 from app.modules.sales import public_api as sales_api
 from app.modules.sales.models import FifoAllocation, Sale
@@ -22,6 +23,62 @@ def test_reference_summary_and_inventory(client, viewer_headers):
     assert body["totals"]["profit"] == "1610.00"
     assert body["totals"]["margin"] == 23.3
     assert body["inventory"]["total_value"] == "2800.00"
+
+
+def test_sale_detail_returns_fifo_allocations(client, operator_headers):
+    sales = client.get("/api/sales", params=PERIOD, headers=operator_headers)
+    assert sales.status_code == 200
+    sale = next(
+        item
+        for item in sales.json()
+        if item["product_name"] == "Товар А"
+        and item["marketplace"] == "ozon"
+        and item["date"] == "2026-12-05"
+    )
+
+    response = client.get(f"/api/sales/{sale['id']}", headers=operator_headers)
+    assert response.status_code == 200
+    assert [
+        (item["purchase_date"], item["qty"], item["cost_per_unit"], item["cost"])
+        for item in response.json()["allocations"]
+    ] == [
+        ("2026-12-01", 1, "800.00", "800.00"),
+        ("2026-12-03", 1, "1000.00", "1000.00"),
+    ]
+
+
+def test_sql_reports_return_margin_and_reference_totals():
+    session = SessionLocal()
+    try:
+        params = {"from_date": date(2026, 12, 1), "to_date": date(2026, 12, 31)}
+        report_sql = (SQL_DIR / "report.sql").read_text(encoding="utf-8")
+        totals_sql = (SQL_DIR / "report_totals.sql").read_text(encoding="utf-8")
+
+        rows = session.execute(text(report_sql), params).mappings().all()
+        assert len(rows) == 3
+        assert {
+            (row["product_name"], row["marketplace"]): float(row["margin_pct"])
+            for row in rows
+        } == {
+            ("Товар А", "ozon"): 21.7,
+            ("Товар А", "wb"): 13.3,
+            ("Товар Б", "ozon"): 31.7,
+        }
+
+        totals = session.execute(text(totals_sql), params).mappings().one()
+        assert [
+            float(totals[field])
+            for field in ("revenue", "cogs", "expenses", "profit", "margin_pct")
+        ] == [6900.0, 4000.0, 1290.0, 1610.0, 23.3]
+
+        empty = session.execute(
+            text(totals_sql),
+            {"from_date": date(2025, 1, 1), "to_date": date(2025, 1, 31)},
+        ).mappings().one()
+        assert float(empty["revenue"]) == 0.0
+        assert float(empty["margin_pct"]) == 0.0
+    finally:
+        session.close()
 
 
 def test_period_filter_keeps_earlier_fifo_history(client, viewer_headers):

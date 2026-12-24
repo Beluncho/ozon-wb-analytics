@@ -4,11 +4,14 @@
 
 ## 10. SQL-отчёт
 
-- `backend/sql/report.sql` обязателен и используется для формирования отчётности.
+- `backend/sql/report.sql` обязателен и используется для строкового P&L по товару и площадке.
 - Запрос параметризован `:from_date` и `:to_date`.
-- Возвращает строки по товару и площадке: `product_id`, `product_name`, `marketplace`, `qty_sold`, `revenue`, `cogs`, `expenses`, `profit`.
+- Возвращает строки по товару и площадке: `product_id`, `product_name`, `marketplace`, `qty_sold`, `revenue`, `cogs`, `expenses`, `profit`, `margin_pct`.
+- `margin_pct` считается как `ROUND(100.0 * profit / revenue, 1)`; при нулевой выручке — `0.0`. В API итоговая маржа остаётся в `totals.margin` и считается по тому же правилу half-up.
+- `sale_expenses` агрегирует расходы по `sale_id`; в отчёт попадают только расходы продаж, отфильтрованных по `[from_date, to_date]`, поэтому расходы продаж вне периода не влияют на результат.
+- Итоговый P&L за период (`revenue`, `cogs`, `expenses`, `profit`, `margin_pct`) возвращает отдельный `backend/sql/report_totals.sql` с теми же параметрами. `analytics.get_summary` берёт из него `totals`, а разбивки — из `report.sql`.
 - Источники: `sales`, `fifo_allocations`, `expenses`, `products`.
 - API выполняет запрос через SQLAlchemy `text()`, не заменяя его ORM-запросом.
-- `report.sql` формирует P&L по товару и площадке; остатки и их стоимость считаются отдельным SQL-запросом `backend/sql/inventory.sql` на дату `to`.
+- `inventory.sql` считает остатки и их стоимость на дату `to`.
 - SQL должен быть совместим с SQLite прототипа и PostgreSQL продакшена; диалектные различия изолируются.
 - Если отчёт возвращает пустой результат, API возвращает нулевые итоги и пустые массивы, а не ошибку.

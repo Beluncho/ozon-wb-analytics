@@ -55,6 +55,23 @@ def _report_rows(session: Session, from_date: date, to_date: date) -> List[Dict[
     ]
 
 
+def _report_totals(session: Session, from_date: date, to_date: date) -> Dict[str, Any]:
+    rows = _run_sql(
+        session,
+        "report_totals.sql",
+        {"from_date": from_date, "to_date": to_date},
+    )
+    if not rows:
+        return _empty_totals()
+    row = rows[0]
+    return {
+        "revenue": to_decimal(row["revenue"] or 0),
+        "cogs": to_decimal(row["cogs"] or 0),
+        "expenses": to_decimal(row["expenses"] or 0),
+        "profit": to_decimal(row["profit"] or 0),
+    }
+
+
 def _aggregate(rows: List[Dict[str, Any]], key_fields):
     groups: Dict[tuple, Dict[str, Any]] = {}
     for row in rows:
@@ -165,10 +182,7 @@ def _expense_breakdown(session: Session, from_date: date, to_date: date) -> Dict
 
 def get_summary(session: Session, from_date: date, to_date: date) -> Dict[str, Any]:
     rows = _report_rows(session, from_date, to_date)
-    totals = _empty_totals()
-    for row in rows:
-        for field in totals:
-            totals[field] += row[field]
+    totals = _report_totals(session, from_date, to_date)
     batches = _inventory_batches(session, to_date)
     return {
         "period": {"from": from_date.isoformat(), "to": to_date.isoformat()},
